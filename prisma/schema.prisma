@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  INSPECTOR
+  VIEWER
+}
+
+enum DeviceType {
+  TOOL
+  VEHICLE
+  MACHINE
+}
+
+enum InspectionStatus {
+  OK
+  EXPIRING_SOON
+  EXPIRED
+}
+
+model Company {
+  id               String         @id @default(cuid())
+  name             String
+  subscriptionPlan String         @default("starter")
+  maxDevices       Int            @default(50)
+  createdAt        DateTime       @default(now())
+  users            User[]
+  devices          Device[]
+  subscriptions    Subscription[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      UserRole @default(VIEWER)
+  companyId String
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  logs      AuditLog[]
+}
+
+model Device {
+  id              String       @id @default(cuid())
+  name            String
+  inventoryNumber String
+  deviceType      DeviceType
+  location        String
+  companyId       String
+  createdAt       DateTime     @default(now())
+  company         Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  inspections     Inspection[]
+
+  @@index([companyId])
+  @@unique([companyId, inventoryNumber])
+}
+
+model Inspection {
+  id        String            @id @default(cuid())
+  deviceId  String
+  type      String
+  lastDate  DateTime
+  nextDate  DateTime
+  createdAt DateTime          @default(now())
+  device    Device            @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  photos    InspectionPhoto[]
+
+  @@index([nextDate])
+}
+
+model InspectionPhoto {
+  id           String     @id @default(cuid())
+  inspectionId String
+  url          String
+  createdAt    DateTime   @default(now())
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id                   String  @id @default(cuid())
+  companyId            String
+  stripeCustomerId     String  @unique
+  stripeSubscriptionId String  @unique
+  plan                 String
+  company              Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
